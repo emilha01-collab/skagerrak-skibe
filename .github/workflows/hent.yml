@@ -21,4 +21,19 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data
           git commit -m "Nye skibe" || exit 0
-          git pull --rebase && git push
+          for i in 1 2 3 4; do git pull --rebase && git push && exit 0; sleep 10; done; exit 1
+  dansk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -u dansk.py
+        env:
+          PROJEKT: ${{ github.server_url }}/${{ github.repository }}
+      - if: ${{ !cancelled() }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git commit -m "Ny dag fra Soefartsstyrelsen" || exit 0
+          for i in 1 2 3 4; do git pull --rebase && git push && exit 0; sleep 10; done; exit 1
