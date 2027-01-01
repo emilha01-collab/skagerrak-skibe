@@ -37,6 +37,17 @@ def km(a, b):
     return 6371 * math.hypot(x, y)
 
 
+def opslag(boks, typer, sek, dybde=0):
+    """Alle skibe i boksen. Kilden skaerer lange svar af (truncated) og udelader de aeldste, saa deles boksen i fire."""
+    svar = hent(f"/v1/vessels?bbox={','.join(map(str, boks))}&type={typer}&max_age={sek}&max_age_moving={sek}") or {}
+    if not svar.get("truncated"): return svar.get("features") or []
+    if dybde == 5: print("Svaret er stadig skaaret af:", typer); return svar.get("features") or []
+    s, v, n, o = boks; ms, mv = (s + n) / 2, (v + o) / 2; ud = []
+    for b in ((s, v, ms, mv), (s, mv, ms, o), (ms, v, n, mv), (ms, mv, n, o)):
+        time.sleep(min(1, PAUSE)); ud += opslag(b, typer, sek, dybde + 1)
+    return ud
+
+
 def udvaelg(skibe, foer, timer):
     """skibe: {mmsi: (lat, lon, fart, type)}. foer: {mmsi: [lat, lon]} fra sidste koersel. Giver dem, hvis rute skal hentes."""
     ud = []
@@ -66,9 +77,8 @@ def main():
     os.makedirs(DATA, exist_ok=True)
     nu = int(time.time() // 60); stand = laes("stand.json", {"til": nu - 1440, "sted": {}}); oversigt = laes("oversigt.json", {"dage": {}})
     fra = max(stand["til"], nu - 7 * 1440); timer = (nu - fra) / 60 + 1; sek = int(timer * 3600)
-    boks = ",".join(map(str, OMRAADE)); svar = hent(f"/v1/vessels?bbox={boks}&max_age={sek}&max_age_moving={sek}")
     alle = {}
-    for f in svar["features"]:
+    for f in opslag(OMRAADE, "60-89", sek) + opslag(OMRAADE, "30-59", sek):
         g, p = f.get("geometry"), f["properties"]
         if g: alle[p["mmsi"]] = (g["coordinates"][1], g["coordinates"][0], p.get("sog"), p.get("type") or 0, p)
     valgt = udvaelg({m: v[:4] for m, v in alle.items()}, stand["sted"], timer)
